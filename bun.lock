@@ -32,6 +32,20 @@
         "@blast-radius/parser": "workspace:*",
       },
     },
+    "apps/cli": {
+      "name": "@blast-radius/cli",
+      "version": "0.1.0",
+      "bin": {
+        "blast-radius": "./src/cli.ts",
+      },
+      "dependencies": {
+        "@blast-radius/analyze": "workspace:*",
+        "@blast-radius/catalog": "workspace:*",
+        "@blast-radius/change-spec": "workspace:*",
+        "@blast-radius/parser": "workspace:*",
+        "@blast-radius/pr-bot": "workspace:*",
+      },
+    },
     "apps/dashboard": {
       "name": "@blast-radius/dashboard",
       "version": "0.1.0",
@@ -76,6 +90,8 @@
     "@blast-radius/catalog": ["@blast-radius/catalog@workspace:apps/catalog"],
 
     "@blast-radius/change-spec": ["@blast-radius/change-spec@workspace:packages/change-spec"],
+
+    "@blast-radius/cli": ["@blast-radius/cli@workspace:apps/cli"],
 
     "@blast-radius/dashboard": ["@blast-radius/dashboard@workspace:apps/dashboard"],
 

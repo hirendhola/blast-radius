@@ -1,0 +1,17 @@
+{
+  "name": "@blast-radius/cli",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "module": "src/cli.ts",
+  "bin": {
+    "blast-radius": "./src/cli.ts"
+  },
+  "dependencies": {
+    "@blast-radius/change-spec": "workspace:*",
+    "@blast-radius/parser": "workspace:*",
+    "@blast-radius/analyze": "workspace:*",
+    "@blast-radius/catalog": "workspace:*",
+    "@blast-radius/pr-bot": "workspace:*"
+  }
+}

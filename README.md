@@ -33,7 +33,9 @@ apps/dashboard        — Hono API + vanilla-JS frontend: list reports, filter b
                         severity, drill into evidence + generated fix. [built]
 apps/pr-bot           — format the report as a GitHub PR comment and post it
                         idempotently (updates its own prior comment). [built]
-apps/cli              — `bunx blast-radius check <diff>` end-to-end. [todo]
+apps/cli              — `blast-radius check <diff-file>` — the whole pipeline
+                        (parse -> analyze -> optional publish/PR-comment) behind
+                        one command, for CI / pre-merge hook use. [built]
 fixtures/DISCOVERY.md — Phase-2 discovery: the real datapack fixtures the
                         parser and analyzer are built against.
 ```
@@ -143,6 +145,30 @@ DATAHUB_GMS_TOKEN=<PAT> GITHUB_TOKEN=<PAT> \
 GITHUB_OWNER=<owner> GITHUB_REPO=<repo> GITHUB_PR_NUMBER=<n> \
 bun run apps/pr-bot/scripts/live-post.ts
 ```
+
+### The CLI — one command, the whole pipeline
+
+```bash
+DATAHUB_GMS_TOKEN=<PAT> bun run apps/cli/src/cli.ts check <diff-file> [options]
+```
+
+```
+Options:
+  --kind <sql|dbt|english>   Input kind. Auto-detected from the file if omitted.
+  --platform <name>           DataHub platform for the changed dataset. Default "snowflake".
+  --env <name>                 DataHub env/fabric. Default "PROD".
+  --json                       Print the full report as JSON instead of a summary.
+  --publish                    Write the report into DataHub (Document + tags + severity).
+  --pr <owner/repo#123>        Post the report as a comment on this GitHub PR.
+  --fail-on <breaking|needs-review|safe|never>
+                               Exit non-zero when this severity (or worse) is present.
+                               Default "breaking" — the CI-gate / pre-merge-hook behavior.
+```
+
+Exit codes: `0` clean (or below the `--fail-on` threshold), `1` at/above
+threshold found, `2` a hard error (bad args, unreadable file, parse/analysis
+failure) — distinct from `1` so CI can tell "this change breaks things" apart
+from "the check itself failed to run."
 
 ## License
 
