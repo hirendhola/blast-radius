@@ -1,0 +1,533 @@
+{
+  "id": "blast-urn-li-dataset-urn-li-dataPlatform-snowflake-b2fd91-order-en-1784833585231",
+  "createdAt": "2026-07-23T19:06:25.231Z",
+  "changeSpec": {
+    "dataset": {
+      "platform": "snowflake",
+      "name": "order_entry_db.order_entry.order_items",
+      "env": "PROD",
+      "urn": "urn:li:dataset:(urn:li:dataPlatform:snowflake,b2fd91.order_entry_db.order_entry.order_items,PROD)"
+    },
+    "operations": [
+      {
+        "op": "drop_column",
+        "column": "unit_price"
+      }
+    ],
+    "input": {
+      "kind": "sql",
+      "raw": "-- Candidate 3 (drop): remove order_items.unit_price\n-- (feeds 4 order_details columns incl. line_total)\nALTER TABLE order_entry_db.order_entry.order_items DROP COLUMN unit_price;\n"
+    },
+    "warnings": []
+  },
+  "summary": {
+    "breaking": 18,
+    "needsReview": 9,
+    "safe": 0,
+    "totalDownstream": 27
+  },
+  "affected": [
+    {
+      "urn": "urn:li:dataset:(urn:li:dataPlatform:dbt,b2fd91.order_entry_db.order_entry.order_items,PROD)",
+      "name": "order_items",
+      "platform": "dbt",
+      "type": "DATASET",
+      "hops": 1,
+      "severity": "breaking",
+      "evidence": [
+        {
+          "kind": "lineage-path",
+          "detail": "Column `unit_price` flows into order_items via column-level lineage (1 hop)",
+          "sourceUrn": "urn:li:dataset:(urn:li:dataPlatform:dbt,b2fd91.order_entry_db.order_entry.order_items,PROD)"
+        },
+        {
+          "kind": "schema-reference",
+          "detail": "Downstream dataset order_items exposes a field named `unit_price`",
+          "sourceUrn": "urn:li:dataset:(urn:li:dataPlatform:dbt,b2fd91.order_entry_db.order_entry.order_items,PROD)"
+        }
+      ],
+      "generatedFix": {
+        "strategy": "manual",
+        "description": "`unit_price` is being dropped. order_items derives from it; retain the column, or back-fill the derived value from another source before dropping."
+      }
+    },
+    {
+      "urn": "urn:li:dataset:(urn:li:dataPlatform:snowflake,b2fd91.order_entry_db.analytics.order_details,PROD)",
+      "name": "ORDER_DETAILS",
+      "platform": "snowflake",
+      "type": "DATASET",
+      "hops": 1,
+      "severity": "breaking",
+      "evidence": [
+        {
+          "kind": "lineage-path",
+          "detail": "Column `unit_price` flows into ORDER_DETAILS via column-level lineage (1 hop)",
+          "sourceUrn": "urn:li:dataset:(urn:li:dataPlatform:snowflake,b2fd91.order_entry_db.analytics.order_details,PROD)"
+        },
+        {
+          "kind": "schema-reference",
+          "detail": "Downstream dataset ORDER_DETAILS exposes a field named `unit_price`",
+          "sourceUrn": "urn:li:dataset:(urn:li:dataPlatform:snowflake,b2fd91.order_entry_db.analytics.order_details,PROD)"
+        }
+      ],
+      "generatedFix": {
+        "strategy": "manual",
+        "description": "`unit_price` is being dropped. ORDER_DETAILS derives from it; retain the column, or back-fill the derived value from another source before dropping."
+      }
+    },
+    {
+      "urn": "urn:li:dataset:(urn:li:dataPlatform:dbt,b2fd91.ORDER_ENTRY_DB.analytics.order_details,PROD)",
+      "name": "order_details",
+      "platform": "dbt",
+      "type": "DATASET",
+      "hops": 2,
+      "severity": "breaking",
+      "evidence": [
+        {
+          "kind": "stored-query",
+          "detail": "Stored SQL on order_details references `unit_price`",
+          "sourceUrn": "urn:li:dataset:(urn:li:dataPlatform:dbt,b2fd91.ORDER_ENTRY_DB.analytics.order_details,PROD)",
+          "sql": "WITH order_details AS (\n    SELECT\n        -- Order information\n        o.order_id,\n        o.order_date,\n        o.order_mode,\n        o.order_status,\n        o.order_total,\n        o.cost_of_delivery,\n        o.delivery_type,\n        o.wait_till_complete_yn,\n        o.payment_method_code,\n        \n        -- Customer information\n        c.customer_id,\n        c.cust_first_name,\n        c.cust_last_name,\n        c.cust_email,\n        c.phone_number,\n        c.customer_class,\n        \n        -- Billing address\n        ba.address_line1 AS billing_address_line1,\n        ba.address_line2 AS billing_address_line2,\n        ba.town_city AS billing_town_city,\n        bc.country_name AS billing_country,\n        ba.zipcode AS billing_zipcode,\n        br.region_name AS billing_region,\n        \n        -- Shipping address\n        da.address_line1 AS shipping_address_line1,\n        da.address_line2 AS shipping_address_line2,\n        da.town_city AS shipping_town_city,\n        dc.country_name AS shipping_country,\n        da.zipcode AS shipping_zipcode,\n        dr.region_name AS shipping_region,\n        \n        -- Warehouse information\n        w.warehouse_id,\n        w.warehouse_name,\n        \n        -- Promotion information\n        p.promotion_id,\n        p.promotion_name,\n        p.promotion_description\n        \n    FROM {{ source('order_entry', 'orders') }} o\n    \n    -- Join to customers\n    LEFT JOIN {{ source('order_entry', 'customers') }} c\n        ON o.customer_id = c.customer_id\n        \n    -- Join to billing address through addresses table\n    LEFT JOIN {{ source('order_entry', 'addresses') }} ba\n        ON o.billing_address_id = ba.address_id\n    LEFT JOIN {{ source('order_entry', 'countries') }} bc\n        ON ba.country_id = bc.country_id\n    LEFT JOIN {{ source('order_entry', 'regions') }} br\n        ON ba.region_id = br.region_id\n        \n    -- Join to shipping address through addresses table\n    LEFT JOIN {{ source('order_entry', 'addresses') }} da\n        ON o.delivery_address_id = da.address_id\n    LEFT JOIN {{ source('order_entry', 'countries') }} dc\n        ON da.country_id = dc.country_id\n    LEFT JOIN {{ source('order_entry', 'regions') }} dr\n        ON da.region_id = dr.region_id\n        \n    -- Join to warehouse\n    LEFT JOIN {{ source('order_entry', 'warehouses') }} w\n        ON o.warehouse_id = w.warehouse_id\n        \n    -- Join to promotions\n    LEFT JOIN {{ source('order_entry', 'promotions') }} p\n        ON o.promotion_id = p.promotion_id\n),\n\norder_line_items AS (\n    SELECT\n        oi.order_id,\n        oi.line_item_id,\n        oi.unit_price,\n        oi.quantity,\n        oi.unit_price * oi.quantity AS line_total,\n        oi.dispatch_date,\n        oi.return_date,\n        oi.gift_wrap,\n        oi.condition,\n        oi.estimated_delivery,\n        \n        -- Product information\n        p.product_id,\n        p.product_name,\n        p.product_description,\n        p.list_price,\n        p.product_status,\n        \n        -- Category information\n        pc.category_id,\n        pc.category_name,\n        \n        -- Inventory information\n        i.quantity_on_hand,\n        CASE\n            WHEN i.quantity_on_hand <= i.restock_level THEN 'Low Stock'\n            WHEN i.quantity_on_hand > i.restock_level AND i.quantity_on_hand < i.max_stock_level THEN 'In Stock'\n            WHEN i.quantity_on_hand >= i.max_stock_level THEN 'Overstocked'\n            ELSE 'Unknown'\n        END AS stock_status\n        \n    FROM {{ source('order_entry', 'order_items') }} oi\n    \n    -- Join to products\n    LEFT JOIN {{ source('order_entry', 'products') }} p\n        ON oi.product_id = p.product_id\n        \n    -- Join to product categories\n    LEFT JOIN {{ source('order_entry', 'product_categories') }} pc\n        ON p.category_id = pc.category_id\n        \n    -- Join to inventory for the corresponding warehouse of the order\n    LEFT JOIN {{ source('order_entry', 'orders') }} o\n        ON oi.order_id = o.order_id\n    LEFT JOIN {{ source('order_entry', 'inventories') }} i\n        ON p.product_id = i.product_id AND o.warehouse_id = i.warehouse_id\n)\n\nSELECT\n    -- Order header information\n    od.*,\n    \n    -- Order line item information\n    li.line_item_id,\n    li.product_id,\n    li.product_name,\n    li.product_description,\n    li.category_id,\n    li.category_name,\n    li.unit_price,\n    li.quantity,\n    li.line_total,\n    li.dispatch_date,\n    li.return_date,\n    li.gift_wrap,\n    li.condition,\n    li.estimated_delivery,\n    li.list_price,\n    li.product_status,\n    li.quantity_on_hand,\n    li.stock_status,\n    \n    -- Calculate discount amount and percentage\n    CASE \n        WHEN li.list_price > 0 THEN (li.list_price - li.unit_price) \n        ELSE 0 \n    END AS discount_amount,\n    \n    CASE \n        WHEN li.list_price > 0 THEN ((li.list_price - li.unit_price) / li.list_price) * 100 \n        ELSE 0 \n    END AS discount_percent,\n    \n    -- Delivery status calculation\n    CASE\n        WHEN li.dispatch_date IS NULL THEN 'Not Shipped'\n        WHEN li.dispatch_date IS NOT NULL AND CURRENT_DATE() < li.estimated_delivery THEN 'In Transit'\n        WHEN li.dispatch_date IS NOT NULL AND CURRENT_DATE() >= li.estimated_delivery THEN 'Delivered'\n        ELSE 'Unknown'\n    END AS delivery_status,\n    \n    -- Return status\n    CASE\n        WHEN li.return_date IS NOT NULL THEN 'Returned'\n        ELSE 'Not Returned'\n    END AS return_status,\n\n    -- Current timestamp\n    CURRENT_TIMESTAMP(9) AS updated_at\n    \nFROM order_details od\nJOIN order_line_items li \n    ON od.order_id = li.order_id\nORDER BY od.order_date DESC, od.order_id, li.line_item_id"
+        },
+        {
+          "kind": "lineage-path",
+          "detail": "Column `unit_price` flows into order_details via column-level lineage (2 hops)",
+          "sourceUrn": "urn:li:dataset:(urn:li:dataPlatform:dbt,b2fd91.ORDER_ENTRY_DB.analytics.order_details,PROD)"
+        },
+        {
+          "kind": "schema-reference",
+          "detail": "Downstream dataset order_details exposes a field named `unit_price`",
+          "sourceUrn": "urn:li:dataset:(urn:li:dataPlatform:dbt,b2fd91.ORDER_ENTRY_DB.analytics.order_details,PROD)"
+        }
+      ],
+      "generatedFix": {
+        "strategy": "rewrite-sql",
+        "description": "`unit_price` is being dropped. order_details derives from it; retain the column, or back-fill the derived value from another source before dropping."
+      }
+    },
+    {
+      "urn": "urn:li:dataset:(urn:li:dataPlatform:looker,b2fd91.order-entry-looker.view.order_details,PROD)",
+      "name": "order_details",
+      "platform": "looker",
+      "type": "DATASET",
+      "hops": 2,
+      "severity": "breaking",
+      "evidence": [
+        {
+          "kind": "stored-query",
+          "detail": "Stored SQL on order_details references `unit_price`",
+          "sourceUrn": "urn:li:dataset:(urn:li:dataPlatform:looker,b2fd91.order-entry-looker.view.order_details,PROD)",
+          "sql": "# The name of this view in Looker is \"Order Details\"\nview: order_details {\n  # The sql_table_name parameter indicates the underlying database table\n  # to be used for all fields in this view.\n  sql_table_name: \"ANALYTICS\".\"ORDER_DETAILS\" ;;\n\n  # No primary key is defined for this view. In order to join this view in an Explore,\n  # define primary_key: yes on a dimension that has no repeated values.\n\n    # Here's what a typical dimension looks like in LookML.\n    # A dimension is a groupable field that can be used to filter query results.\n    # This dimension will be called \"Billing Address Line1\" in Explore.\n\n  dimension: billing_address_line1 {\n    type: string\n    sql: ${TABLE}.\"BILLING_ADDRESS_LINE1\" ;;\n  }\n\n  dimension: billing_address_line2 {\n    type: string\n    sql: ${TABLE}.\"BILLING_ADDRESS_LINE2\" ;;\n  }\n\n  dimension: billing_country {\n    type: string\n    sql: ${TABLE}.\"BILLING_COUNTRY\" ;;\n  }\n\n  dimension: billing_region {\n    type: string\n    sql: ${TABLE}.\"BILLING_REGION\" ;;\n  }\n\n  dimension: billing_town_city {\n    type: string\n    sql: ${TABLE}.\"BILLING_TOWN_CITY\" ;;\n  }\n\n  dimension: billing_zipcode {\n    type: number\n    sql: ${TABLE}.\"BILLING_ZIPCODE\" ;;\n  }\n\n  dimension: category_id {\n    type: number\n    sql: ${TABLE}.\"CATEGORY_ID\" ;;\n  }\n\n  dimension: category_name {\n    type: string\n    sql: ${TABLE}.\"CATEGORY_NAME\" ;;\n  }\n\n  dimension: condition {\n    type: string\n    sql: ${TABLE}.\"CONDITION\" ;;\n  }\n\n  dimension: cost_of_delivery {\n    type: number\n    sql: ${TABLE}.\"COST_OF_DELIVERY\" ;;\n  }\n\n  dimension: cust_email {\n    type: string\n    sql: ${TABLE}.\"CUST_EMAIL\" ;;\n  }\n\n  dimension: cust_first_name {\n    type: string\n    sql: ${TABLE}.\"CUST_FIRST_NAME\" ;;\n  }\n\n  dimension: cust_last_name {\n    type: string\n    sql: ${TABLE}.\"CUST_LAST_NAME\" ;;\n  }\n\n  dimension: customer_class {\n    type: string\n    sql: ${TABLE}.\"CUSTOMER_CLASS\" ;;\n  }\n\n  dimension: customer_id {\n    type: number\n    sql: ${TABLE}.\"CUSTOMER_ID\" ;;\n  }\n\n  dimension: delivery_status {\n    type: string\n    sql: ${TABLE}.\"DELIVERY_STATUS\" ;;\n  }\n\n  dimension: delivery_type {\n    type: string\n    sql: ${TABLE}.\"DELIVERY_TYPE\" ;;\n  }\n\n  dimension: discount_amount {\n    type: number\n    sql: ${TABLE}.\"DISCOUNT_AMOUNT\" ;;\n  }\n\n  dimension: discount_percent {\n    type: number\n    sql: ${TABLE}.\"DISCOUNT_PERCENT\" ;;\n  }\n\n  dimension: dispatch_date {\n    type: string\n    sql: ${TABLE}.\"DISPATCH_DATE\" ;;\n  }\n\n  dimension: estimated_delivery {\n    type: string\n    sql: ${TABLE}.\"ESTIMATED_DELIVERY\" ;;\n  }\n\n  dimension: gift_wrap {\n    type: string\n    sql: ${TABLE}.\"GIFT_WRAP\" ;;\n  }\n\n  dimension: line_item_id {\n    type: number\n    sql: ${TABLE}.\"LINE_ITEM_ID\" ;;\n  }\n\n  dimension: line_total {\n    type: number\n    sql: ${TABLE}.\"LINE_TOTAL\" ;;\n  }\n\n  dimension: list_price {\n    type: number\n    sql: ${TABLE}.\"LIST_PRICE\" ;;\n  }\n\n  dimension: order_date {\n    type: string\n    sql: ${TABLE}.\"ORDER_DATE\" ;;\n  }\n\n  dimension: order_date_timestamp {\n    type: date_time\n    sql: TO_TIMESTAMP(${TABLE}.\"ORDER_DATE\", 'YYYY-MM-DD HH24:MI:SS') ;;\n  }\n\n  dimension: order_id {\n    type: number\n    sql: ${TABLE}.\"ORDER_ID\" ;;\n  }\n\n  dimension: order_mode {\n    type: string\n    sql: ${TABLE}.\"ORDER_MODE\" ;;\n  }\n\n  dimension: order_status {\n    type: number\n    sql: ${TABLE}.\"ORDER_STATUS\" ;;\n  }\n\n  dimension: order_total {\n    type: number\n    sql: ${TABLE}.\"ORDER_TOTAL\" ;;\n  }\n\n  dimension: payment_method_code {\n    type: string\n    sql: ${TABLE}.\"PAYMENT_METHOD_CODE\" ;;\n  }\n\n  dimension: phone_number {\n    type: string\n    sql: ${TABLE}.\"PHONE_NUMBER\" ;;\n  }\n\n  dimension: product_description {\n    type: string\n    sql: ${TABLE}.\"PRODUCT_DESCRIPTION\" ;;\n  }\n\n  dimension: product_id {\n    type: number\n    sql: ${TABLE}.\"PRODUCT_ID\" ;;\n  }\n\n  dimension: product_name {\n    type: string\n    sql: ${TABLE}.\"PRODUCT_NAME\" ;;\n  }\n\n  dimension: product_status {\n    type: string\n    sql: ${TABLE}.\"PRODUCT_STATUS\" ;;\n  }\n\n  dimension: promotion_description {\n    type: string\n    sql: ${TABLE}.\"PROMOTION_DESCRIPTION\" ;;\n  }\n\n  dimension: promotion_id {\n    type: number\n    sql: ${TABLE}.\"PROMOTION_ID\" ;;\n  }\n\n  dimension: promotion_name {\n    type: string\n    sql: ${TABLE}.\"PROMOTION_NAME\" ;;\n  }\n\n  dimension: quantity {\n    type: number\n    sql: ${TABLE}.\"QUANTITY\" ;;\n  }\n\n  dimension: quantity_on_hand {\n    type: number\n    sql: ${TABLE}.\"QUANTITY_ON_HAND\" ;;\n  }\n\n  dimension: return_date {\n    type: string\n    sql: ${TABLE}.\"RETURN_DATE\" ;;\n  }\n\n  dimension: return_status {\n    type: string\n    sql: ${TABLE}.\"RETURN_STATUS\" ;;\n  }\n\n  dimension: shipping_address_line1 {\n    type: string\n    sql: ${TABLE}.\"SHIPPING_ADDRESS_LINE1\" ;;\n  }\n\n  dimension: shipping_address_line2 {\n    type: string\n    sql: ${TABLE}.\"SHIPPING_ADDRESS_LINE2\" ;;\n  }\n\n  dimension: shipping_country {\n    type: string\n    sql: ${TABLE}.\"SHIPPING_COUNTRY\" ;;\n  }\n\n  dimension: shipping_region {\n    type: string\n    sql: ${TABLE}.\"SHIPPING_REGION\" ;;\n  }\n\n  dimension: shipping_town_city {\n    type: string\n    sql: ${TABLE}.\"SHIPPING_TOWN_CITY\" ;;\n  }\n\n  dimension: shipping_zipcode {\n    type: number\n    sql: ${TABLE}.\"SHIPPING_ZIPCODE\" ;;\n  }\n\n  dimension: stock_status {\n    type: string\n    sql: ${TABLE}.\"STOCK_STATUS\" ;;\n  }\n\n  dimension: unit_price {\n    type: number\n    sql: ${TABLE}.\"UNIT_PRICE\" ;;\n  }\n  # Dates and timestamps can be represented in Looker using a dimension group of type: time.\n  # Looker converts dates and timestamps to the specified timeframes within the dimension group.\n\n  dimension_group: updated {\n    type: time\n    timeframes: [raw, time, date, week, month, quarter, year]\n    sql: ${TABLE}.\"UPDATED_AT\" ;;\n  }\n\n  dimension: wait_till_complete_yn {\n    type: string\n    sql: ${TABLE}.\"WAIT_TILL_COMPLETE_YN\" ;;\n  }\n\n  dimension: warehouse_id {\n    type: number\n    sql: ${TABLE}.\"WAREHOUSE_ID\" ;;\n  }\n\n  dimension: warehouse_name {\n    type: string\n    sql: ${TABLE}.\"WAREHOUSE_NAME\" ;;\n  }\n  measure: count {\n    type: count\n    drill_fields: [detail*]\n  }\n\n  # ----- Sets of fields for drilling ------\n  set: detail {\n    fields: [\n  product_name,\n  warehouse_name,\n  category_name,\n  cust_first_name,\n  promotion_name,\n  cust_last_name\n  ]\n  }\n\n}"
+        },
+        {
+          "kind": "lineage-path",
+          "detail": "Column `unit_price` flows into order_details via column-level lineage (2 hops)",
+          "sourceUrn": "urn:li:dataset:(urn:li:dataPlatform:looker,b2fd91.order-entry-looker.view.order_details,PROD)"
+        },
+        {
+          "kind": "schema-reference",
+          "detail": "Downstream dataset order_details exposes a field named `unit_price`",
+          "sourceUrn": "urn:li:dataset:(urn:li:dataPlatform:looker,b2fd91.order-entry-looker.view.order_details,PROD)"
+        }
+      ],
+      "generatedFix": {
+        "strategy": "rewrite-sql",
+        "description": "`unit_price` is being dropped. order_details derives from it; retain the column, or back-fill the derived value from another source before dropping."
+      }
+    },
+    {
+      "urn": "urn:li:dataset:(urn:li:dataPlatform:powerbi,b2fd91.datahub_order_entries.ORDER_DETAILS,PROD)",
+      "name": "ORDER_DETAILS",
+      "platform": "powerbi",
+      "type": "DATASET",
+      "hops": 2,
+      "severity": "breaking",
+      "evidence": [
+        {
+          "kind": "lineage-path",
+          "detail": "Column `unit_price` flows into ORDER_DETAILS via column-level lineage (2 hops)",
+          "sourceUrn": "urn:li:dataset:(urn:li:dataPlatform:powerbi,b2fd91.datahub_order_entries.ORDER_DETAILS,PROD)"
+        },
+        {
+          "kind": "schema-reference",
+          "detail": "Downstream dataset ORDER_DETAILS exposes a field named `unit_price`",
+          "sourceUrn": "urn:li:dataset:(urn:li:dataPlatform:powerbi,b2fd91.datahub_order_entries.ORDER_DETAILS,PROD)"
+        }
+      ],
+      "generatedFix": {
+        "strategy": "rewrite-sql",
+        "description": "`unit_price` is being dropped. ORDER_DETAILS derives from it; retain the column, or back-fill the derived value from another source before dropping."
+      }
+    },
+    {
+      "urn": "urn:li:dataset:(urn:li:dataPlatform:powerbi,b2fd91.datahub_order_entries.Customer_Analytics_Measures,PROD)",
+      "name": "Customer Analytics Measures",
+      "platform": "powerbi",
+      "type": "DATASET",
+      "hops": 2,
+      "severity": "breaking",
+      "evidence": [
+        {
+          "kind": "lineage-path",
+          "detail": "Column `unit_price` flows into Customer Analytics Measures via column-level lineage (2 hops)",
+          "sourceUrn": "urn:li:dataset:(urn:li:dataPlatform:powerbi,b2fd91.datahub_order_entries.Customer_Analytics_Measures,PROD)"
+        }
+      ],
+      "generatedFix": {
+        "strategy": "rewrite-sql",
+        "description": "`unit_price` is being dropped. Customer Analytics Measures derives from it; retain the column, or back-fill the derived value from another source before dropping."
+      }
+    },
+    {
+      "urn": "urn:li:dataset:(urn:li:dataPlatform:powerbi,b2fd91.datahub_order_entries.Essential_KPI_Measures,PROD)",
+      "name": "Essential KPI Measures",
+      "platform": "powerbi",
+      "type": "DATASET",
+      "hops": 2,
+      "severity": "breaking",
+      "evidence": [
+        {
+          "kind": "lineage-path",
+          "detail": "Column `unit_price` flows into Essential KPI Measures via column-level lineage (2 hops)",
+          "sourceUrn": "urn:li:dataset:(urn:li:dataPlatform:powerbi,b2fd91.datahub_order_entries.Essential_KPI_Measures,PROD)"
+        }
+      ],
+      "generatedFix": {
+        "strategy": "rewrite-sql",
+        "description": "`unit_price` is being dropped. Essential KPI Measures derives from it; retain the column, or back-fill the derived value from another source before dropping."
+      }
+    },
+    {
+      "urn": "urn:li:dataset:(urn:li:dataPlatform:powerbi,b2fd91.datahub_order_entries.Geographic_Measures,PROD)",
+      "name": "Geographic Measures",
+      "platform": "powerbi",
+      "type": "DATASET",
+      "hops": 2,
+      "severity": "breaking",
+      "evidence": [
+        {
+          "kind": "lineage-path",
+          "detail": "Column `unit_price` flows into Geographic Measures via column-level lineage (2 hops)",
+          "sourceUrn": "urn:li:dataset:(urn:li:dataPlatform:powerbi,b2fd91.datahub_order_entries.Geographic_Measures,PROD)"
+        }
+      ],
+      "generatedFix": {
+        "strategy": "rewrite-sql",
+        "description": "`unit_price` is being dropped. Geographic Measures derives from it; retain the column, or back-fill the derived value from another source before dropping."
+      }
+    },
+    {
+      "urn": "urn:li:dataset:(urn:li:dataPlatform:powerbi,b2fd91.datahub_order_entries.Product_Perfromance_Measures,PROD)",
+      "name": "Product Perfromance Measures",
+      "platform": "powerbi",
+      "type": "DATASET",
+      "hops": 2,
+      "severity": "breaking",
+      "evidence": [
+        {
+          "kind": "lineage-path",
+          "detail": "Column `unit_price` flows into Product Perfromance Measures via column-level lineage (2 hops)",
+          "sourceUrn": "urn:li:dataset:(urn:li:dataPlatform:powerbi,b2fd91.datahub_order_entries.Product_Perfromance_Measures,PROD)"
+        }
+      ],
+      "generatedFix": {
+        "strategy": "rewrite-sql",
+        "description": "`unit_price` is being dropped. Product Perfromance Measures derives from it; retain the column, or back-fill the derived value from another source before dropping."
+      }
+    },
+    {
+      "urn": "urn:li:dataset:(urn:li:dataPlatform:powerbi,b2fd91.datahub_order_entries.Time_Inteligence_Measures,PROD)",
+      "name": "Time Inteligence Measures",
+      "platform": "powerbi",
+      "type": "DATASET",
+      "hops": 2,
+      "severity": "breaking",
+      "evidence": [
+        {
+          "kind": "lineage-path",
+          "detail": "Column `unit_price` flows into Time Inteligence Measures via column-level lineage (2 hops)",
+          "sourceUrn": "urn:li:dataset:(urn:li:dataPlatform:powerbi,b2fd91.datahub_order_entries.Time_Inteligence_Measures,PROD)"
+        }
+      ],
+      "generatedFix": {
+        "strategy": "rewrite-sql",
+        "description": "`unit_price` is being dropped. Time Inteligence Measures derives from it; retain the column, or back-fill the derived value from another source before dropping."
+      }
+    },
+    {
+      "urn": "urn:li:dataset:(urn:li:dataPlatform:tableau,b2fd91.4a3af1dd-fd0c-7077-d5fd-aa2fdf87cb23,PROD)",
+      "name": "Custom SQL Query",
+      "platform": "tableau",
+      "type": "DATASET",
+      "hops": 2,
+      "severity": "breaking",
+      "evidence": [
+        {
+          "kind": "lineage-path",
+          "detail": "Column `unit_price` flows into Custom SQL Query via column-level lineage (2 hops)",
+          "sourceUrn": "urn:li:dataset:(urn:li:dataPlatform:tableau,b2fd91.4a3af1dd-fd0c-7077-d5fd-aa2fdf87cb23,PROD)"
+        }
+      ],
+      "generatedFix": {
+        "strategy": "rewrite-sql",
+        "description": "`unit_price` is being dropped. Custom SQL Query derives from it; retain the column, or back-fill the derived value from another source before dropping."
+      }
+    },
+    {
+      "urn": "urn:li:dataset:(urn:li:dataPlatform:tableau,b2fd91.8bfe7483-1c9a-a0e1-ec84-57207dd37a15,PROD)",
+      "name": "Custom SQL Query",
+      "platform": "tableau",
+      "type": "DATASET",
+      "hops": 2,
+      "severity": "breaking",
+      "evidence": [
+        {
+          "kind": "lineage-path",
+          "detail": "Column `unit_price` flows into Custom SQL Query via column-level lineage (2 hops)",
+          "sourceUrn": "urn:li:dataset:(urn:li:dataPlatform:tableau,b2fd91.8bfe7483-1c9a-a0e1-ec84-57207dd37a15,PROD)"
+        }
+      ],
+      "generatedFix": {
+        "strategy": "rewrite-sql",
+        "description": "`unit_price` is being dropped. Custom SQL Query derives from it; retain the column, or back-fill the derived value from another source before dropping."
+      }
+    },
+    {
+      "urn": "urn:li:dataset:(urn:li:dataPlatform:tableau,b2fd91.f32082e5-06b8-f46e-9047-4611fffe66b0,PROD)",
+      "name": "Custom SQL Query",
+      "platform": "tableau",
+      "type": "DATASET",
+      "hops": 2,
+      "severity": "breaking",
+      "evidence": [
+        {
+          "kind": "lineage-path",
+          "detail": "Column `unit_price` flows into Custom SQL Query via column-level lineage (2 hops)",
+          "sourceUrn": "urn:li:dataset:(urn:li:dataPlatform:tableau,b2fd91.f32082e5-06b8-f46e-9047-4611fffe66b0,PROD)"
+        }
+      ],
+      "generatedFix": {
+        "strategy": "rewrite-sql",
+        "description": "`unit_price` is being dropped. Custom SQL Query derives from it; retain the column, or back-fill the derived value from another source before dropping."
+      }
+    },
+    {
+      "urn": "urn:li:dataset:(urn:li:dataPlatform:snowflake,b2fd91.order_entry_db.analytics.order_details_replica,PROD)",
+      "name": "ORDER_DETAILS_REPLICA",
+      "platform": "snowflake",
+      "type": "DATASET",
+      "hops": 2,
+      "severity": "breaking",
+      "evidence": [
+        {
+          "kind": "lineage-path",
+          "detail": "Column `unit_price` flows into ORDER_DETAILS_REPLICA via column-level lineage (2 hops)",
+          "sourceUrn": "urn:li:dataset:(urn:li:dataPlatform:snowflake,b2fd91.order_entry_db.analytics.order_details_replica,PROD)"
+        },
+        {
+          "kind": "schema-reference",
+          "detail": "Downstream dataset ORDER_DETAILS_REPLICA exposes a field named `unit_price`",
+          "sourceUrn": "urn:li:dataset:(urn:li:dataPlatform:snowflake,b2fd91.order_entry_db.analytics.order_details_replica,PROD)"
+        }
+      ],
+      "generatedFix": {
+        "strategy": "rewrite-sql",
+        "description": "`unit_price` is being dropped. ORDER_DETAILS_REPLICA derives from it; retain the column, or back-fill the derived value from another source before dropping."
+      }
+    },
+    {
+      "urn": "urn:li:dataset:(urn:li:dataPlatform:looker,b2fd91.order-entry.explore.order_details,PROD)",
+      "name": "Order Details",
+      "platform": "looker",
+      "type": "DATASET",
+      "hops": 3,
+      "severity": "breaking",
+      "evidence": [
+        {
+          "kind": "lineage-path",
+          "detail": "Column `unit_price` flows into Order Details via column-level lineage (3 hops)",
+          "sourceUrn": "urn:li:dataset:(urn:li:dataPlatform:looker,b2fd91.order-entry.explore.order_details,PROD)"
+        }
+      ],
+      "generatedFix": {
+        "strategy": "manual",
+        "description": "`unit_price` is being dropped. Order Details derives from it; retain the column, or back-fill the derived value from another source before dropping."
+      }
+    },
+    {
+      "urn": "urn:li:dataset:(urn:li:dataPlatform:tableau,b2fd91.b980a8c5-28eb-119e-f6ca-4da32732e5be,PROD)",
+      "name": "Promotions",
+      "platform": "tableau",
+      "type": "DATASET",
+      "hops": 3,
+      "severity": "breaking",
+      "evidence": [
+        {
+          "kind": "lineage-path",
+          "detail": "Column `unit_price` flows into Promotions via column-level lineage (3 hops)",
+          "sourceUrn": "urn:li:dataset:(urn:li:dataPlatform:tableau,b2fd91.b980a8c5-28eb-119e-f6ca-4da32732e5be,PROD)"
+        }
+      ],
+      "generatedFix": {
+        "strategy": "manual",
+        "description": "`unit_price` is being dropped. Promotions derives from it; retain the column, or back-fill the derived value from another source before dropping."
+      }
+    },
+    {
+      "urn": "urn:li:dataset:(urn:li:dataPlatform:tableau,b2fd91.f8fb6a0b-7be6-690b-cc45-3c6e0fd2bcde,PROD)",
+      "name": "Orders By Day",
+      "platform": "tableau",
+      "type": "DATASET",
+      "hops": 3,
+      "severity": "breaking",
+      "evidence": [
+        {
+          "kind": "lineage-path",
+          "detail": "Column `unit_price` flows into Orders By Day via column-level lineage (3 hops)",
+          "sourceUrn": "urn:li:dataset:(urn:li:dataPlatform:tableau,b2fd91.f8fb6a0b-7be6-690b-cc45-3c6e0fd2bcde,PROD)"
+        }
+      ],
+      "generatedFix": {
+        "strategy": "manual",
+        "description": "`unit_price` is being dropped. Orders By Day derives from it; retain the column, or back-fill the derived value from another source before dropping."
+      }
+    },
+    {
+      "urn": "urn:li:dataset:(urn:li:dataPlatform:tableau,b2fd91.fadbf744-48be-0929-a47c-5786327a3343,PROD)",
+      "name": "Top Product Category",
+      "platform": "tableau",
+      "type": "DATASET",
+      "hops": 3,
+      "severity": "breaking",
+      "evidence": [
+        {
+          "kind": "lineage-path",
+          "detail": "Column `unit_price` flows into Top Product Category via column-level lineage (3 hops)",
+          "sourceUrn": "urn:li:dataset:(urn:li:dataPlatform:tableau,b2fd91.fadbf744-48be-0929-a47c-5786327a3343,PROD)"
+        }
+      ],
+      "generatedFix": {
+        "strategy": "manual",
+        "description": "`unit_price` is being dropped. Top Product Category derives from it; retain the column, or back-fill the derived value from another source before dropping."
+      }
+    },
+    {
+      "urn": "urn:li:dataset:(urn:li:dataPlatform:dbt,b2fd91.ORDER_ENTRY_DB.analytics.order_history,PROD)",
+      "name": "order_history",
+      "platform": "dbt",
+      "type": "DATASET",
+      "hops": 2,
+      "severity": "needs-review",
+      "evidence": [],
+      "generatedFix": {
+        "strategy": "rewrite-sql",
+        "description": "`unit_price` is being dropped. order_history derives from it; retain the column, or back-fill the derived value from another source before dropping."
+      }
+    },
+    {
+      "urn": "urn:li:dataset:(urn:li:dataPlatform:snowflake,b2fd91.order_entry_db.analytics.order_history,PROD)",
+      "name": "ORDER_HISTORY",
+      "platform": "snowflake",
+      "type": "DATASET",
+      "hops": 2,
+      "severity": "needs-review",
+      "evidence": [],
+      "generatedFix": {
+        "strategy": "manual",
+        "description": "`unit_price` is being dropped. ORDER_HISTORY derives from it; retain the column, or back-fill the derived value from another source before dropping."
+      }
+    },
+    {
+      "urn": "urn:li:dataset:(urn:li:dataPlatform:tableau,b2fd91.37fcfb15-34ae-973a-5ae3-cf63691d48e3,PROD)",
+      "name": "Custom SQL Query",
+      "platform": "tableau",
+      "type": "DATASET",
+      "hops": 2,
+      "severity": "needs-review",
+      "evidence": [],
+      "generatedFix": {
+        "strategy": "rewrite-sql",
+        "description": "`unit_price` is being dropped. Custom SQL Query derives from it; retain the column, or back-fill the derived value from another source before dropping."
+      }
+    },
+    {
+      "urn": "urn:li:dashboard:(powerbi,b2fd91.reports.66666666-7777-8888-9999-000000000000)",
+      "name": "datahub_order_entries",
+      "platform": "powerbi",
+      "type": "DASHBOARD",
+      "hops": 3,
+      "severity": "needs-review",
+      "evidence": [],
+      "generatedFix": {
+        "strategy": "manual",
+        "description": "`unit_price` is being dropped. datahub_order_entries derives from it; retain the column, or back-fill the derived value from another source before dropping."
+      }
+    },
+    {
+      "urn": "urn:li:dataset:(urn:li:dataPlatform:tableau,b2fd91.c067553a-127e-a871-14a0-5f32cb032c78,PROD)",
+      "name": "Order Mode",
+      "platform": "tableau",
+      "type": "DATASET",
+      "hops": 3,
+      "severity": "needs-review",
+      "evidence": [],
+      "generatedFix": {
+        "strategy": "manual",
+        "description": "`unit_price` is being dropped. Order Mode derives from it; retain the column, or back-fill the derived value from another source before dropping."
+      }
+    },
+    {
+      "urn": "urn:li:chart:(powerbi,b2fd91.pages.66666666-7777-8888-9999-000000000000.217abe0d5c1cd421c384)",
+      "name": "Customer Analysis",
+      "platform": "powerbi",
+      "type": "CHART",
+      "hops": 3,
+      "severity": "needs-review",
+      "evidence": [],
+      "generatedFix": {
+        "strategy": "manual",
+        "description": "`unit_price` is being dropped. Customer Analysis derives from it; retain the column, or back-fill the derived value from another source before dropping."
+      }
+    },
+    {
+      "urn": "urn:li:chart:(powerbi,b2fd91.pages.66666666-7777-8888-9999-000000000000.3f48c0bf859b2d14dcd0)",
+      "name": "Geographics",
+      "platform": "powerbi",
+      "type": "CHART",
+      "hops": 3,
+      "severity": "needs-review",
+      "evidence": [],
+      "generatedFix": {
+        "strategy": "manual",
+        "description": "`unit_price` is being dropped. Geographics derives from it; retain the column, or back-fill the derived value from another source before dropping."
+      }
+    },
+    {
+      "urn": "urn:li:chart:(powerbi,b2fd91.pages.66666666-7777-8888-9999-000000000000.83a9aaa3207edd6c721e)",
+      "name": "Executive Summary",
+      "platform": "powerbi",
+      "type": "CHART",
+      "hops": 3,
+      "severity": "needs-review",
+      "evidence": [],
+      "generatedFix": {
+        "strategy": "manual",
+        "description": "`unit_price` is being dropped. Executive Summary derives from it; retain the column, or back-fill the derived value from another source before dropping."
+      }
+    },
+    {
+      "urn": "urn:li:chart:(powerbi,b2fd91.pages.66666666-7777-8888-9999-000000000000.85e432543b30346a0507)",
+      "name": "DAX Visual",
+      "platform": "powerbi",
+      "type": "CHART",
+      "hops": 3,
+      "severity": "needs-review",
+      "evidence": [],
+      "generatedFix": {
+        "strategy": "manual",
+        "description": "`unit_price` is being dropped. DAX Visual derives from it; retain the column, or back-fill the derived value from another source before dropping."
+      }
+    }
+  ],
+  "status": "pending"
+}

@@ -170,6 +170,37 @@ threshold found, `2` a hard error (bad args, unreadable file, parse/analysis
 failure) — distinct from `1` so CI can tell "this change breaks things" apart
 from "the check itself failed to run."
 
-## License
+## Examples
 
-See `LICENSE`.
+`examples/` has three complete, real report runs against the live
+`showcase-ecommerce` DataHub datapack — not fabricated:
+
+- **[`c1-rename-order-total`](examples/c1-rename-order-total/)** — the
+  flagship rename, `orders.order_total` → `order_amount`. 18 breaking, 9
+  needs-review, 27 downstream.
+- **[`c2-type-change-order-date`](examples/c2-type-change-order-date/)** —
+  `orders.order_date` VARCHAR → DATE. 14 breaking, 13 needs-review.
+- **[`c3-drop-unit-price`](examples/c3-drop-unit-price/)** —
+  `order_items.unit_price` dropped, silently nulling four fact-table columns.
+  18 breaking, 9 needs-review.
+
+Each example includes the input diff, the full `BlastRadiusReport` JSON, the
+DataHub Document rendering, and the GitHub PR comment rendering. Regenerate
+all three with `DATAHUB_GMS_TOKEN=<PAT> bun run apps/cli/scripts/generate-examples.ts`.
+
+## Submission status
+
+| Phase | Status |
+|---|---|
+| 1. Scaffold | ✅ |
+| 2. Discovery (`fixtures/DISCOVERY.md`) | ✅ |
+| 3. `apps/parser` — all 3 input paths | ✅ |
+| 4. `apps/analyze` — evidence-gated severity | ✅ |
+| 5. `apps/catalog` — Document + tags + structured properties | ✅ |
+| 6. `apps/dashboard` | ✅ |
+| 7. `apps/pr-bot` | ✅ code-complete; live GitHub post pending a target repo/PR/token |
+| 8. `apps/cli` | ✅ |
+| 9. Upstream DataHub contribution | ⏳ not yet submitted — candidate identified (a packaging bug in `acryl-datahub` 1.6.0.15's `datapack` CLI; see the codebase memory) |
+| 10. Packaging (this README, `examples/`, demo video) | ✅ README + examples; demo video not recorded |
+
+## License
