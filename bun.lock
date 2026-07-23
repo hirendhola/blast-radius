@@ -49,6 +49,18 @@
         "@blast-radius/change-spec": "workspace:*",
       },
     },
+    "apps/pr-bot": {
+      "name": "@blast-radius/pr-bot",
+      "version": "0.1.0",
+      "dependencies": {
+        "@blast-radius/catalog": "workspace:*",
+        "@blast-radius/change-spec": "workspace:*",
+      },
+      "devDependencies": {
+        "@blast-radius/analyze": "workspace:*",
+        "@blast-radius/parser": "workspace:*",
+      },
+    },
     "packages/change-spec": {
       "name": "@blast-radius/change-spec",
       "version": "0.1.0",
@@ -68,6 +80,8 @@
     "@blast-radius/dashboard": ["@blast-radius/dashboard@workspace:apps/dashboard"],
 
     "@blast-radius/parser": ["@blast-radius/parser@workspace:apps/parser"],
+
+    "@blast-radius/pr-bot": ["@blast-radius/pr-bot@workspace:apps/pr-bot"],
 
     "@types/bun": ["@types/bun@1.3.14", "", { "dependencies": { "bun-types": "1.3.14" } }, "sha512-h1hFqFVcvAvD9j9K7ZW7vd82aSA+rTdznZa+5bwvCwqSB1jmmfLcbIWhOLx1/+boy/xmjgCs/OMUL8hRJSmnPw=="],
 

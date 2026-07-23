@@ -31,7 +31,8 @@ apps/catalog          — write the report back into DataHub: a Document, plus
                         each affected asset. Also renders report Markdown. [built]
 apps/dashboard        — Hono API + vanilla-JS frontend: list reports, filter by
                         severity, drill into evidence + generated fix. [built]
-apps/pr-bot           — post the report as a GitHub PR comment. [todo]
+apps/pr-bot           — format the report as a GitHub PR comment and post it
+                        idempotently (updates its own prior comment). [built]
 apps/cli              — `bunx blast-radius check <diff>` end-to-end. [todo]
 fixtures/DISCOVERY.md — Phase-2 discovery: the real datapack fixtures the
                         parser and analyzer are built against.
@@ -121,6 +122,27 @@ by severity, drilling into per-asset evidence and generated fixes side by
 side. Read-only; reports are found via DataHub search
 (`typeNames: ["blast-radius-report"]`) and detail is hydrated from the same
 Document's embedded payload — no separate datastore.
+
+### Posting a PR comment
+
+```ts
+import { GitHubRestClient, postReportComment } from "@blast-radius/pr-bot";
+
+const res = await postReportComment(report, new GitHubRestClient(), {
+  owner: "acme", repo: "warehouse", prNumber: 42,
+});
+// res.action -> "created" | "updated", res.url
+```
+
+Idempotent: finds its own prior comment on the PR via a hidden marker and
+updates it in place instead of piling up duplicates on every push. Comments
+only — never merges, approves, or closes. Comment-only scope, no auto-merge.
+
+```bash
+DATAHUB_GMS_TOKEN=<PAT> GITHUB_TOKEN=<PAT> \
+GITHUB_OWNER=<owner> GITHUB_REPO=<repo> GITHUB_PR_NUMBER=<n> \
+bun run apps/pr-bot/scripts/live-post.ts
+```
 
 ## License
 
