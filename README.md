@@ -24,7 +24,8 @@ packages/change-spec  — shared types (ChangeSpec, Severity, BlastRadiusReport)
                         The single source of truth; every app imports from here.
 apps/parser           — proposed change (SQL DDL / dbt diff / English) -> ChangeSpec.
                         All three input paths are real. [built]
-apps/analyze          — ChangeSpec + DataHub lineage -> BlastRadiusReport. [todo]
+apps/analyze          — ChangeSpec + DataHub lineage -> BlastRadiusReport.
+                        Evidence-gated severity; generates (never applies) fixes. [built]
 apps/catalog          — write the report back into DataHub. [todo]
 apps/dashboard        — Hono + frontend to browse reports and lineage. [todo]
 apps/pr-bot           — post the report as a GitHub PR comment. [todo]
@@ -63,6 +64,29 @@ await parseChange({ kind: "english", raw: "Rename order_total on the orders tabl
 All three return the identical `ChangeSpec` shape. `detectKind(raw)` guesses the
 input type for the CLI / pre-merge-hook path. The English extractor is
 injectable (`options.llm`) so it can be tested offline.
+
+### Running the analyzer
+
+```ts
+import { analyze, GmsGraphQLClient } from "@blast-radius/analyze";
+
+const client = new GmsGraphQLClient(); // reads DATAHUB_GMS_URL / DATAHUB_GMS_TOKEN
+const report = await analyze(changeSpec, client);
+// report.summary -> { breaking, needsReview, safe, totalDownstream }
+// report.affected[i].evidence -> stored-query | lineage-path | schema-reference
+// report.affected[i].generatedFix -> rewrite-sql | compatibility-view | ...
+```
+
+`analyze` is read-only against DataHub. Severity is **evidence-gated**: an asset
+is `breaking` only when a stored query names the changed field or column-level
+lineage carries it — otherwise `needs-review`, never a guess. `DataHubClient` is
+injectable, so the analyzer is tested offline against real captured lineage.
+
+A live smoke check against a running GMS:
+
+```bash
+DATAHUB_GMS_TOKEN=<PAT> bun run apps/analyze/scripts/live-check.ts
+```
 
 ## License
 

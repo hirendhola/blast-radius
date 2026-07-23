@@ -11,6 +11,16 @@
         "typescript": "^5",
       },
     },
+    "apps/analyze": {
+      "name": "@blast-radius/analyze",
+      "version": "0.1.0",
+      "dependencies": {
+        "@blast-radius/change-spec": "workspace:*",
+      },
+      "devDependencies": {
+        "@blast-radius/parser": "workspace:*",
+      },
+    },
     "apps/parser": {
       "name": "@blast-radius/parser",
       "version": "0.1.0",
@@ -28,6 +38,8 @@
     "@anthropic-ai/sdk": ["@anthropic-ai/sdk@0.68.0", "", { "dependencies": { "json-schema-to-ts": "^3.1.1" }, "peerDependencies": { "zod": "^3.25.0 || ^4.0.0" }, "optionalPeers": ["zod"], "bin": { "anthropic-ai-sdk": "bin/cli" } }, "sha512-SMYAmbbiprG8k1EjEPMTwaTqssDT7Ae+jxcR5kWXiqTlbwMR2AthXtscEVWOHkRfyAV5+y3PFYTJRNa3OJWIEw=="],
 
     "@babel/runtime": ["@babel/runtime@7.29.7", "", {}, "sha512-Nq8OhGWiZIZGV6hLHoyAKLLcJihP/xFeBMGJoUrxTX2psI8dCifzLhZISFb+VWS3wFMRDmCGw5R+dOySCqPLhw=="],
+
+    "@blast-radius/analyze": ["@blast-radius/analyze@workspace:apps/analyze"],
 
     "@blast-radius/change-spec": ["@blast-radius/change-spec@workspace:packages/change-spec"],
 
