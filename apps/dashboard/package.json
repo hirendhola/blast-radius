@@ -1,0 +1,15 @@
+{
+  "name": "@blast-radius/dashboard",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "module": "src/server.ts",
+  "scripts": {
+    "dev": "bun run src/server.ts"
+  },
+  "dependencies": {
+    "@blast-radius/change-spec": "workspace:*",
+    "@blast-radius/catalog": "workspace:*",
+    "hono": "^4.6.14"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "@blast-radius/catalog",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "module": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@blast-radius/change-spec": "workspace:*"
+  },
+  "devDependencies": {
+    "@blast-radius/parser": "workspace:*",
+    "@blast-radius/analyze": "workspace:*"
+  }
+}

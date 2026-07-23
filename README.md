@@ -26,8 +26,11 @@ apps/parser           — proposed change (SQL DDL / dbt diff / English) -> Chan
                         All three input paths are real. [built]
 apps/analyze          — ChangeSpec + DataHub lineage -> BlastRadiusReport.
                         Evidence-gated severity; generates (never applies) fixes. [built]
-apps/catalog          — write the report back into DataHub. [todo]
-apps/dashboard        — Hono + frontend to browse reports and lineage. [todo]
+apps/catalog          — write the report back into DataHub: a Document, plus
+                        review:pending tags + a severity structured property on
+                        each affected asset. Also renders report Markdown. [built]
+apps/dashboard        — Hono API + vanilla-JS frontend: list reports, filter by
+                        severity, drill into evidence + generated fix. [built]
 apps/pr-bot           — post the report as a GitHub PR comment. [todo]
 apps/cli              — `bunx blast-radius check <diff>` end-to-end. [todo]
 fixtures/DISCOVERY.md — Phase-2 discovery: the real datapack fixtures the
@@ -87,6 +90,37 @@ A live smoke check against a running GMS:
 ```bash
 DATAHUB_GMS_TOKEN=<PAT> bun run apps/analyze/scripts/live-check.ts
 ```
+
+### Writing a report back into DataHub
+
+```ts
+import { GmsGraphQLWriter, publishReport } from "@blast-radius/catalog";
+
+const res = await publishReport(report, new GmsGraphQLWriter());
+// res.documentUrn, res.taggedAssets, res.severitiesSet
+```
+
+Creates a `review:pending` + `blast-radius` tag, a `blastRadius.severity`
+structured property per asset, and a Document holding the rendered report (the
+full structured JSON is embedded in the Document body so the dashboard reads
+it back exactly — see `@blast-radius/catalog`'s `embedReportPayload`).
+
+```bash
+DATAHUB_GMS_TOKEN=<PAT> bun run apps/catalog/scripts/live-publish.ts
+```
+
+### Running the dashboard
+
+```bash
+DATAHUB_GMS_TOKEN=<PAT> PORT=4300 bun run apps/dashboard/src/server.ts
+```
+
+Serves the API (`GET /api/reports`, `GET /api/reports/:urn`) and a static
+frontend at `http://localhost:4300` — a list of published reports filterable
+by severity, drilling into per-asset evidence and generated fixes side by
+side. Read-only; reports are found via DataHub search
+(`typeNames: ["blast-radius-report"]`) and detail is hydrated from the same
+Document's embedded payload — no separate datastore.
 
 ## License
 
