@@ -13,9 +13,10 @@ export {
   SEVERITY_PROP_QN,
   SEVERITY_PROP_URN,
 } from "./writer.ts";
+export { McpCatalogWriter } from "./mcp-writer.ts";
 export { GmsGraphQLWriter, type GmsWriterOptions, tagUrn } from "./graphql-writer.ts";
 export { renderReportMarkdown, renderHeadline } from "./render.ts";
-export { embedReportPayload, extractReportPayload } from "./payload.ts";
+export { embedReportPayload, extractReportPayload, PAYLOAD_MARKER } from "./payload.ts";
 export {
   publishReport,
   reviewPendingTagUrn,

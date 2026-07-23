@@ -21,7 +21,7 @@ ALTER TABLE order_entry_db.order_entry.order_items DROP COLUMN unit_price;
 - **order_items** (`dbt`, 1 hop) — lineage-path, schema-reference
 - **ORDER_DETAILS** (`snowflake`, 1 hop) — lineage-path, schema-reference
 - **order_details** (`dbt`, 2 hops) — stored-query, lineage-path, schema-reference
-- **order_details** (`looker`, 2 hops) — stored-query, lineage-path, schema-reference
+- **order_details** (`looker`, 2 hops) — lineage-path, schema-reference
 - **ORDER_DETAILS** (`powerbi`, 2 hops) — lineage-path, schema-reference
 - _...and 13 more breaking assets._
 

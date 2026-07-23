@@ -10,8 +10,10 @@ export {
   type ViewLogic,
   schemaFieldUrn,
   isSchemaFieldUrn,
+  parseSchemaFieldUrn,
   platformOfUrn,
 } from "./datahub.ts";
+export { McpDataHubClient } from "./mcp-client.ts";
 export { GmsGraphQLClient, type GmsClientOptions } from "./graphql-client.ts";
 export {
   sqlReferencesColumn,

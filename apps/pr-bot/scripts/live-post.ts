@@ -9,7 +9,7 @@
  *   bun run apps/pr-bot/scripts/live-post.ts
  */
 import { parseChange } from "@blast-radius/parser";
-import { analyze, GmsGraphQLClient } from "@blast-radius/analyze";
+import { analyze, McpDataHubClient } from "@blast-radius/analyze";
 import { GitHubRestClient, postReportComment } from "../src/index.ts";
 
 const owner = process.env.GITHUB_OWNER;
@@ -22,8 +22,10 @@ if (!owner || !repo || !Number.isFinite(prNumber)) {
 
 const raw = "ALTER TABLE order_entry_db.order_entry.orders RENAME COLUMN order_total TO order_amount;";
 const spec = await parseChange({ kind: "sql", raw, options: { platform: "snowflake" } });
-const report = await analyze(spec, new GmsGraphQLClient());
+const client = new McpDataHubClient();
+const report = await analyze(spec, client);
 console.log("Analyzed:", JSON.stringify(report.summary));
+await client.close();
 
 const res = await postReportComment(report, new GitHubRestClient(), { owner, repo, prNumber });
 console.log(`Comment ${res.action}: ${res.url}#issuecomment-${res.commentId}`);

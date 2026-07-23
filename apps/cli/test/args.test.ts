@@ -22,6 +22,7 @@ describe("parseCliArgs", () => {
       "--publish",
       "--pr", "acme/warehouse#42",
       "--fail-on", "needs-review",
+      "--provider", "gemini",
     ]);
     expect(opts.kind).toBe("sql");
     expect(opts.platform).toBe("postgres");
@@ -30,6 +31,15 @@ describe("parseCliArgs", () => {
     expect(opts.publish).toBe(true);
     expect(opts.pr).toEqual({ owner: "acme", repo: "warehouse", prNumber: 42 });
     expect(opts.failOn).toBe("needs-review");
+    expect(opts.provider).toBe("gemini");
+  });
+
+  test("--provider defaults to undefined (auto-detect)", () => {
+    expect(parseCliArgs(["diff.sql"]).provider).toBeUndefined();
+  });
+
+  test("throws on an invalid --provider", () => {
+    expect(() => parseCliArgs(["x.sql", "--provider", "chatgpt"])).toThrow(/--provider/);
   });
 
   test("--help short-circuits without requiring a file", () => {

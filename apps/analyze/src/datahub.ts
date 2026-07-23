@@ -71,6 +71,18 @@ export function isSchemaFieldUrn(urn: string): boolean {
   return urn.startsWith("urn:li:schemaField:");
 }
 
+/**
+ * Decompose a schemaField URN back into its dataset URN and column name.
+ * Inverse of schemaFieldUrn(). The dataset URN itself contains commas (inside
+ * its own parens), so we match on the *last* comma before the closing paren
+ * rather than the first.
+ */
+export function parseSchemaFieldUrn(urn: string): { datasetUrn: string; column: string } | null {
+  const m = urn.match(/^urn:li:schemaField:\((.+),([^,()]+)\)$/);
+  if (!m) return null;
+  return { datasetUrn: m[1]!, column: m[2]! };
+}
+
 /** The platform slug embedded in a dataset URN, e.g. "snowflake". */
 export function platformOfUrn(urn: string): string | undefined {
   return urn.match(/urn:li:dataPlatform:([^,]+),/)?.[1];

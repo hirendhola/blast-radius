@@ -16,11 +16,14 @@ export interface CliOptions {
   publish: boolean;
   pr?: { owner: string; repo: string; prNumber: number };
   failOn: FailOn;
+  /** LLM provider for the english input path. Default: auto (Gemini if GEMINI_API_KEY is set, else Anthropic). */
+  provider?: "anthropic" | "gemini";
   help: boolean;
 }
 
 const VALID_KINDS = new Set(["sql", "dbt", "english"]);
 const VALID_FAIL_ON = new Set(["breaking", "needs-review", "safe", "never"]);
+const VALID_PROVIDERS = new Set(["anthropic", "gemini"]);
 
 /** Parse "owner/repo#123" into its parts, or throw with a clear message. */
 export function parsePrRef(ref: string): { owner: string; repo: string; prNumber: number } {
@@ -40,6 +43,9 @@ Options:
   --platform <name>          DataHub platform for the changed dataset (sql/english
                               inputs only). Default "snowflake".
   --env <name>                DataHub env/fabric. Default "PROD".
+  --provider <anthropic|gemini>
+                              LLM provider for english input. Default: gemini if
+                              GEMINI_API_KEY is set, else anthropic.
   --json                      Print the full report as JSON instead of a summary.
   --publish                   Write the report into DataHub (Document + tags + severity).
   --pr <owner/repo#123>        Post the report as a comment on this GitHub PR.
@@ -61,6 +67,7 @@ export function parseCliArgs(argv: string[]): CliOptions {
       publish: { type: "boolean", default: false },
       pr: { type: "string" },
       "fail-on": { type: "string", default: "breaking" },
+      provider: { type: "string" },
       help: { type: "boolean", default: false },
     },
   });
@@ -79,6 +86,9 @@ export function parseCliArgs(argv: string[]): CliOptions {
   if (!VALID_FAIL_ON.has(failOn)) {
     throw new Error(`--fail-on must be one of breaking, needs-review, safe, never (got "${failOn}")`);
   }
+  if (values.provider && !VALID_PROVIDERS.has(values.provider)) {
+    throw new Error(`--provider must be one of anthropic, gemini (got "${values.provider}")`);
+  }
 
   return {
     file,
@@ -89,6 +99,7 @@ export function parseCliArgs(argv: string[]): CliOptions {
     publish: values.publish!,
     pr: values.pr ? parsePrRef(values.pr) : undefined,
     failOn: failOn as FailOn,
+    provider: values.provider as "anthropic" | "gemini" | undefined,
     help: false,
   };
 }

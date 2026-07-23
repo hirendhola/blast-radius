@@ -6,10 +6,10 @@ import { join } from "node:path";
 import { Hono } from "hono";
 import { serveStatic } from "hono/bun";
 import type { Severity, BlastRadiusReport } from "@blast-radius/change-spec";
-import { GmsReportSearchClient } from "./datahub-search.ts";
+import { McpReportSearchClient } from "./mcp-search.ts";
 import { listReports, filterReports, getReportDetail, sortedAffected } from "./reports.ts";
 
-const client = new GmsReportSearchClient();
+const client = new McpReportSearchClient();
 
 const app = new Hono();
 

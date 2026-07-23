@@ -13,9 +13,12 @@ export { parseDbtDiff, type DbtParseOptions } from "./dbt.ts";
 export {
   parseEnglish,
   anthropicLlm,
+  geminiLlm,
+  selectProvider,
   normalizeOp,
   type EnglishParseOptions,
   type EnglishLlm,
+  type EnglishProvider,
   type ParsedEnglish,
   type RawOp,
 } from "./english.ts";

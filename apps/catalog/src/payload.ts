@@ -8,7 +8,13 @@
  */
 import type { BlastRadiusReport } from "@blast-radius/change-spec";
 
-const START = "<!--blast-radius-report";
+/**
+ * Exported so callers that can only grep for a substring (e.g. the
+ * dashboard's grep_documents-based read path, which has no way to fetch full
+ * Document content directly) can search for the exact same marker.
+ */
+export const PAYLOAD_MARKER = "<!--blast-radius-report";
+const START = PAYLOAD_MARKER;
 const END = "-->";
 
 /** Append the report's JSON payload to a rendered Markdown body. */
@@ -16,16 +22,37 @@ export function embedReportPayload(markdown: string, report: BlastRadiusReport):
   return `${markdown}\n\n${START}\n${JSON.stringify(report)}\n${END}\n`;
 }
 
-/** Recover the exact BlastRadiusReport from a Document body, or null if absent/malformed. */
+/** True if a parsed JSON value has the minimal shape of a real BlastRadiusReport. */
+function isBlastRadiusReport(value: unknown): value is BlastRadiusReport {
+  if (typeof value !== "object" || value === null) return false;
+  const v = value as Record<string, unknown>;
+  const spec = v.changeSpec as Record<string, unknown> | undefined;
+  return (
+    typeof v.id === "string" &&
+    typeof v.createdAt === "string" &&
+    typeof spec?.dataset === "object" &&
+    typeof v.summary === "object" &&
+    Array.isArray(v.affected)
+  );
+}
+
+/**
+ * Recover the exact BlastRadiusReport from a Document body, or null if
+ * absent, malformed, or — since any Document can carry our marker text —
+ * shaped like something other than a real report (defends the dashboard
+ * against unrelated/foreign documents that happen to share our tag).
+ */
 export function extractReportPayload(text: string): BlastRadiusReport | null {
   const start = text.indexOf(START);
   if (start === -1) return null;
   const jsonStart = start + START.length;
   const end = text.indexOf(END, jsonStart);
   if (end === -1) return null;
+  let parsed: unknown;
   try {
-    return JSON.parse(text.slice(jsonStart, end).trim()) as BlastRadiusReport;
+    parsed = JSON.parse(text.slice(jsonStart, end).trim());
   } catch {
     return null;
   }
+  return isBlastRadiusReport(parsed) ? parsed : null;
 }

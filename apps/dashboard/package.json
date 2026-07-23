@@ -10,6 +10,7 @@
   "dependencies": {
     "@blast-radius/change-spec": "workspace:*",
     "@blast-radius/catalog": "workspace:*",
+    "@blast-radius/datahub-mcp": "workspace:*",
     "hono": "^4.6.14"
   }
 }

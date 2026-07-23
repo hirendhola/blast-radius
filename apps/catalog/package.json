@@ -8,7 +8,8 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@blast-radius/change-spec": "workspace:*"
+    "@blast-radius/change-spec": "workspace:*",
+    "@blast-radius/datahub-mcp": "workspace:*"
   },
   "devDependencies": {
     "@blast-radius/parser": "workspace:*",

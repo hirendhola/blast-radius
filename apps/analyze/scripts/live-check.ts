@@ -1,20 +1,22 @@
 /**
- * Live end-to-end smoke check against the running DataHub GMS.
+ * Live end-to-end smoke check against the real DataHub MCP Server.
  * Usage: DATAHUB_GMS_TOKEN=... bun run apps/analyze/scripts/live-check.ts
  *
  * Parses the C1 flagship rename via the real parser, analyzes it against the
- * live catalog, and prints the report summary. Read-only.
+ * live catalog (through mcp-server-datahub, spawned via uvx), and prints the
+ * report summary. Read-only.
  */
 import { parseChange } from "@blast-radius/parser";
-import { analyze, GmsGraphQLClient } from "../src/index.ts";
+import { analyze, McpDataHubClient } from "../src/index.ts";
 
 const raw =
   "ALTER TABLE order_entry_db.order_entry.orders RENAME COLUMN order_total TO order_amount;";
 
 const spec = await parseChange({ kind: "sql", raw, options: { platform: "snowflake" } });
-const client = new GmsGraphQLClient(); // reads DATAHUB_GMS_URL / DATAHUB_GMS_TOKEN
+const client = new McpDataHubClient(); // reads DATAHUB_GMS_URL / DATAHUB_GMS_TOKEN
 
 const report = await analyze(spec, client);
+await client.close();
 
 console.log("Resolved URN :", report.changeSpec.dataset.urn);
 console.log("Summary      :", JSON.stringify(report.summary));

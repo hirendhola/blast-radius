@@ -3,6 +3,11 @@
  * against the live showcase-ecommerce instance (DataHub v1.5.0.6). Requires a
  * PAT with write scope; the MCP server's TOOLS_IS_MUTATION_ENABLED is the
  * equivalent gate for the skill path.
+ *
+ * NOT used by the shipped CLI/scripts — kept as an alternate, direct-GraphQL
+ * implementation for reference. The live product path uses McpCatalogWriter
+ * (see mcp-writer.ts), which writes through the real MCP Server to satisfy
+ * the hackathon's DataHub integration requirement.
  */
 import type { CatalogWriter, DocumentInput, StructuredPropertyDef } from "./writer.ts";
 

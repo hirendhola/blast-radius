@@ -1,5 +1,5 @@
-import { describe, expect, test } from "bun:test";
-import { parseEnglish, normalizeOp, type EnglishLlm } from "../src/english.ts";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { parseEnglish, normalizeOp, selectProvider, type EnglishLlm } from "../src/english.ts";
 
 // A fake extractor stands in for the Anthropic call so these run offline.
 const fakeC1: EnglishLlm = async () => ({
@@ -53,6 +53,36 @@ describe("parseEnglish", () => {
     const llm: EnglishLlm = async () =>
       ({ dataset: {}, operations: [{ op: "drop_table" }] }) as never;
     await expect(parseEnglish("x", { llm })).rejects.toThrow(/dataset name/);
+  });
+});
+
+describe("selectProvider", () => {
+  const savedKey = process.env.GEMINI_API_KEY;
+
+  beforeEach(() => {
+    delete process.env.GEMINI_API_KEY;
+  });
+  afterEach(() => {
+    if (savedKey === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = savedKey;
+  });
+
+  test("defaults to anthropic when no GEMINI_API_KEY and no explicit provider", () => {
+    expect(selectProvider()).toBe("anthropic");
+  });
+
+  test("auto-selects gemini when GEMINI_API_KEY is set", () => {
+    process.env.GEMINI_API_KEY = "test-key";
+    expect(selectProvider()).toBe("gemini");
+  });
+
+  test("an explicit provider always wins over auto-detection", () => {
+    process.env.GEMINI_API_KEY = "test-key";
+    expect(selectProvider({ provider: "anthropic" })).toBe("anthropic");
+  });
+
+  test("explicit gemini works even without a key set (surfaces as an auth error later, not here)", () => {
+    expect(selectProvider({ provider: "gemini" })).toBe("gemini");
   });
 });
 

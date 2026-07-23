@@ -7,6 +7,11 @@
  * N+1 needed for the list view.
  *
  * Read-only. Same injectable-client shape as the other apps.
+ *
+ * NOT used by the shipped dashboard server — kept as an alternate,
+ * direct-GraphQL implementation for reference. The live product path uses
+ * McpReportSearchClient (see mcp-search.ts), which reads through the real MCP
+ * Server to satisfy the hackathon's DataHub integration requirement.
  */
 
 /** One Document as the dashboard needs it, before payload extraction. */

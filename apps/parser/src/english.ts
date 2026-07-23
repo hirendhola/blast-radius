@@ -1,10 +1,13 @@
 /**
  * Plain-English parser: a natural-language description of a schema change ->
- * ChangeSpec, using Claude to extract structure. The LLM call is injectable so
- * tests run offline and deterministically; the default implementation calls
- * the Anthropic API with structured JSON output.
+ * ChangeSpec, using an LLM to extract structure. The LLM call is injectable
+ * so tests run offline and deterministically. Two real providers are wired:
+ * Anthropic (Claude, default) and Google Gemini — selectable explicitly via
+ * `provider`, or automatically: if GEMINI_API_KEY is set and no provider/llm
+ * is given, Gemini is used; otherwise Anthropic.
  */
 import Anthropic from "@anthropic-ai/sdk";
+import { GoogleGenAI } from "@google/genai";
 import type { ChangeSpec, ChangeOp, DatasetRef } from "@blast-radius/change-spec";
 
 /** The raw structured object an LLM returns (validated before use). */
@@ -27,15 +30,26 @@ export interface RawOp {
 /** Injectable extractor: English text -> structured change. */
 export type EnglishLlm = (text: string) => Promise<ParsedEnglish>;
 
+/** Which LLM backs the default (non-injected) extractor. */
+export type EnglishProvider = "anthropic" | "gemini";
+
 export interface EnglishParseOptions {
-  /** Override the extractor (tests inject a fake; default calls Anthropic). */
+  /** Override the extractor (tests inject a fake; default calls a real LLM). */
   llm?: EnglishLlm;
   /** Fallback platform if the text/model doesn't name one. Default "snowflake". */
   platform?: string;
   /** DataHub env/fabric. Default "PROD". */
   env?: string;
-  /** Model id for the default extractor. Default "claude-opus-4-8". */
+  /**
+   * Model id for the default extractor. Default "claude-opus-4-8" for
+   * Anthropic, "gemini-2.5-flash" for Gemini.
+   */
   model?: string;
+  /**
+   * Which provider to use. Default: "gemini" if GEMINI_API_KEY is set,
+   * otherwise "anthropic". Explicit value always wins over auto-detection.
+   */
+  provider?: EnglishProvider;
 }
 
 const VALID_OPS = new Set([
@@ -140,10 +154,51 @@ export function anthropicLlm(model = "claude-opus-4-8", client?: Anthropic): Eng
   };
 }
 
+/**
+ * Alternate extractor: calls the Google Gemini API with structured JSON
+ * output (config.responseJsonSchema — verified against the installed
+ * @google/genai SDK's own type definitions and JSDoc examples). Selected
+ * automatically when GEMINI_API_KEY is set (see parseEnglish), or
+ * explicitly via { provider: "gemini" }.
+ */
+export function geminiLlm(model = "gemini-2.5-flash", apiKey?: string): EnglishLlm {
+  return async (text: string): Promise<ParsedEnglish> => {
+    const ai = new GoogleGenAI({ apiKey: apiKey ?? process.env.GEMINI_API_KEY });
+    const res = await ai.models.generateContent({
+      model,
+      contents: text,
+      config: {
+        systemInstruction: SYSTEM_PROMPT,
+        responseMimeType: "application/json",
+        responseJsonSchema: OUTPUT_SCHEMA,
+      },
+    });
+    if (!res.text) {
+      throw new Error("Gemini returned no text for English parse.");
+    }
+    return JSON.parse(res.text) as ParsedEnglish;
+  };
+}
+
+/**
+ * Pure decision of which provider the default (non-injected) extractor uses —
+ * separated from `defaultLlm` so the selection logic (explicit option vs.
+ * GEMINI_API_KEY auto-detection) is directly unit-testable without making a
+ * real network call.
+ */
+export function selectProvider(opts: Pick<EnglishParseOptions, "provider"> = {}): EnglishProvider {
+  return opts.provider ?? (process.env.GEMINI_API_KEY ? "gemini" : "anthropic");
+}
+
+/** Pick the default (non-injected) extractor for the given/auto-detected provider. */
+function defaultLlm(opts: EnglishParseOptions): EnglishLlm {
+  return selectProvider(opts) === "gemini" ? geminiLlm(opts.model) : anthropicLlm(opts.model);
+}
+
 /** Parse a plain-English change description into a ChangeSpec. */
 export async function parseEnglish(raw: string, opts: EnglishParseOptions = {}): Promise<ChangeSpec> {
   const env = opts.env ?? "PROD";
-  const llm = opts.llm ?? anthropicLlm(opts.model);
+  const llm = opts.llm ?? defaultLlm(opts);
   const parsed = await llm(raw);
 
   if (!parsed.dataset?.name) {

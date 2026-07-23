@@ -2,6 +2,12 @@
  * Real DataHub client backed by the GMS GraphQL endpoint. All queries are
  * read-only. Shapes here were verified against the live showcase-ecommerce
  * datapack (see fixtures/DISCOVERY.md).
+ *
+ * NOT used by the shipped CLI/scripts/dashboard — kept as an alternate,
+ * direct-GraphQL implementation for reference. The live product path uses
+ * McpDataHubClient (see mcp-client.ts), which talks to DataHub through the
+ * real MCP Server (mcp-server-datahub) to satisfy the hackathon's DataHub
+ * integration requirement.
  */
 import type { DataHubClient, LineageNode, SchemaField, ViewLogic } from "./datahub.ts";
 import { isSchemaFieldUrn } from "./datahub.ts";

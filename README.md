@@ -17,6 +17,40 @@ the migration or auto-applies a generated fix**. Every fix is generated, not
 applied, and a human approves before anything is marked resolved. This is the
 correct design for a tool that touches production schemas — not a cut corner.
 
+## How Blast Radius uses DataHub — the MCP Server
+
+Every runtime call to DataHub goes through the **real DataHub MCP Server**
+([`mcp-server-datahub`](https://github.com/acryldata/mcp-server-datahub)),
+spawned via `uvx` and spoken to over stdio using the official
+`@modelcontextprotocol/sdk` client (`packages/datahub-mcp`) — not a hand-rolled
+GraphQL client. Concretely:
+
+| App | MCP tools it calls |
+|---|---|
+| `apps/analyze` (`McpDataHubClient`) | `search`, `get_lineage`, `get_entities`, `list_schema_fields` |
+| `apps/catalog` (`McpCatalogWriter`) | `add_tags`, `add_structured_properties`, `save_document` |
+| `apps/dashboard` (`McpReportSearchClient`) | `search_documents`, `grep_documents` |
+
+One real limitation, discovered by testing against a live server rather than
+assumed from docs: `mcp-server-datahub` has tools to *apply* tags/structured
+properties to an asset, but none to *define* a new tag or structured property
+(and Tag/StructuredProperty aren't even covered by the server's generic
+entity-search fragments). Defining `review:pending`, `blast-radius`, and
+`blastRadius.severity` is therefore a one-time schema-setup step — analogous
+to `CREATE TABLE` before `INSERT` — done via the real `datahub` CLI
+(`datahub properties upsert`, `datahub put aspect`), not a GraphQL mutation
+embedded in the product:
+
+```bash
+bun run apps/catalog/scripts/bootstrap-metadata.ts   # run once
+```
+
+Every *recurring* operation — the actual agent behavior judges evaluate —
+goes through the MCP Server. An earlier direct-GraphQL implementation
+(`GmsGraphQLClient`, `GmsGraphQLWriter`, `GmsReportSearchClient`) is kept in
+the tree for reference but is not used by anything the CLI, scripts, or
+dashboard server actually run.
+
 ## Monorepo layout
 
 ```
@@ -63,7 +97,7 @@ await parseChange({
 // dbt model / schema.yml unified diff
 await parseChange({ kind: "dbt", raw: dbtDiff });
 
-// Plain English (calls Claude; needs ANTHROPIC_API_KEY or an `ant` profile)
+// Plain English — two real LLM providers, auto-selected
 await parseChange({ kind: "english", raw: "Rename order_total on the orders table to order_amount." });
 ```
 
@@ -71,13 +105,25 @@ All three return the identical `ChangeSpec` shape. `detectKind(raw)` guesses the
 input type for the CLI / pre-merge-hook path. The English extractor is
 injectable (`options.llm`) so it can be tested offline.
 
+**Two real LLM providers** back the English path — Anthropic (Claude, default)
+and Google Gemini. Provider is auto-detected (`GEMINI_API_KEY` set → Gemini,
+otherwise Anthropic) or forced explicitly:
+
+```ts
+await parseChange({ kind: "english", raw, options: { provider: "gemini" } });   // GEMINI_API_KEY
+await parseChange({ kind: "english", raw, options: { provider: "anthropic" } }); // ANTHROPIC_API_KEY
+```
+
+or via the CLI: `blast-radius check change.txt --provider gemini`.
+
 ### Running the analyzer
 
 ```ts
-import { analyze, GmsGraphQLClient } from "@blast-radius/analyze";
+import { analyze, McpDataHubClient } from "@blast-radius/analyze";
 
-const client = new GmsGraphQLClient(); // reads DATAHUB_GMS_URL / DATAHUB_GMS_TOKEN
+const client = new McpDataHubClient(); // spawns mcp-server-datahub via uvx; reads DATAHUB_GMS_URL / DATAHUB_GMS_TOKEN
 const report = await analyze(changeSpec, client);
+await client.close(); // closes the MCP subprocess
 // report.summary -> { breaking, needsReview, safe, totalDownstream }
 // report.affected[i].evidence -> stored-query | lineage-path | schema-reference
 // report.affected[i].generatedFix -> rewrite-sql | compatibility-view | ...
@@ -97,10 +143,12 @@ DATAHUB_GMS_TOKEN=<PAT> bun run apps/analyze/scripts/live-check.ts
 ### Writing a report back into DataHub
 
 ```ts
-import { GmsGraphQLWriter, publishReport } from "@blast-radius/catalog";
+import { McpCatalogWriter, publishReport } from "@blast-radius/catalog";
 
-const res = await publishReport(report, new GmsGraphQLWriter());
+const writer = new McpCatalogWriter();
+const res = await publishReport(report, writer);
 // res.documentUrn, res.taggedAssets, res.severitiesSet
+await writer.close();
 ```
 
 Creates a `review:pending` + `blast-radius` tag, a `blastRadius.severity`
@@ -121,9 +169,12 @@ DATAHUB_GMS_TOKEN=<PAT> PORT=4300 bun run apps/dashboard/src/server.ts
 Serves the API (`GET /api/reports`, `GET /api/reports/:urn`) and a static
 frontend at `http://localhost:4300` — a list of published reports filterable
 by severity, drilling into per-asset evidence and generated fixes side by
-side. Read-only; reports are found via DataHub search
-(`typeNames: ["blast-radius-report"]`) and detail is hydrated from the same
-Document's embedded payload — no separate datastore.
+side. Read-only; reports are found via the MCP Server's `search_documents`
+tool (filtered by the `blast-radius-report` tag) and full content is recovered
+via `grep_documents` (the server deliberately excludes body text from search
+results "to avoid context bloat" — grepping our own embed marker with a large
+context window is the only way to get it back through MCP). No separate
+datastore; everything lives in the Document itself.
 
 ### Posting a PR comment
 
@@ -157,6 +208,9 @@ Options:
   --kind <sql|dbt|english>   Input kind. Auto-detected from the file if omitted.
   --platform <name>           DataHub platform for the changed dataset. Default "snowflake".
   --env <name>                 DataHub env/fabric. Default "PROD".
+  --provider <anthropic|gemini>
+                               LLM provider for english input. Default: gemini if
+                               GEMINI_API_KEY is set, else anthropic.
   --json                       Print the full report as JSON instead of a summary.
   --publish                    Write the report into DataHub (Document + tags + severity).
   --pr <owner/repo#123>        Post the report as a comment on this GitHub PR.
@@ -194,13 +248,15 @@ all three with `DATAHUB_GMS_TOKEN=<PAT> bun run apps/cli/scripts/generate-exampl
 |---|---|
 | 1. Scaffold | ✅ |
 | 2. Discovery (`fixtures/DISCOVERY.md`) | ✅ |
-| 3. `apps/parser` — all 3 input paths | ✅ |
-| 4. `apps/analyze` — evidence-gated severity | ✅ |
-| 5. `apps/catalog` — Document + tags + structured properties | ✅ |
-| 6. `apps/dashboard` | ✅ |
+| 3. `apps/parser` — all 3 input paths, 2 LLM providers (Claude + Gemini) | ✅ |
+| 4. `apps/analyze` — evidence-gated severity, via the real DataHub **MCP Server** | ✅ |
+| 5. `apps/catalog` — Document + tags + structured properties, via the MCP Server | ✅ |
+| 6. `apps/dashboard` — reads via the MCP Server (`search_documents`/`grep_documents`) | ✅ |
 | 7. `apps/pr-bot` | ✅ code-complete; live GitHub post pending a target repo/PR/token |
 | 8. `apps/cli` | ✅ |
 | 9. Upstream DataHub contribution | ⏳ not yet submitted — candidate identified (a packaging bug in `acryl-datahub` 1.6.0.15's `datapack` CLI; see the codebase memory) |
-| 10. Packaging (this README, `examples/`, demo video) | ✅ README + examples; demo video not recorded |
+| 10. Packaging (LICENSE, this README, `examples/`, demo video) | ✅ LICENSE + README + examples; demo video not recorded |
+
+**Apache 2.0 licensed** — see `LICENSE`.
 
 ## License

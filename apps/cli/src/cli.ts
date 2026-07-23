@@ -8,8 +8,8 @@
 import { readFileSync } from "node:fs";
 import type { ChangeSpec } from "@blast-radius/change-spec";
 import { parseChange, detectKind } from "@blast-radius/parser";
-import { analyze, GmsGraphQLClient } from "@blast-radius/analyze";
-import { GmsGraphQLWriter, publishReport } from "@blast-radius/catalog";
+import { analyze, McpDataHubClient } from "@blast-radius/analyze";
+import { McpCatalogWriter, publishReport } from "@blast-radius/catalog";
 import { GitHubRestClient, postReportComment } from "@blast-radius/pr-bot";
 import { parseCliArgs, HELP_TEXT, type CliOptions } from "./args.ts";
 import { formatSummary, decideExitCode } from "./format.ts";
@@ -21,7 +21,11 @@ async function parseByKind(kind: ChangeSpec["input"]["kind"], raw: string, opts:
     case "dbt":
       return parseChange({ kind: "dbt", raw, options: { env: opts.env } });
     case "english":
-      return parseChange({ kind: "english", raw, options: { platform: opts.platform, env: opts.env } });
+      return parseChange({
+        kind: "english",
+        raw,
+        options: { platform: opts.platform, env: opts.env, provider: opts.provider },
+      });
   }
 }
 
@@ -59,14 +63,17 @@ async function main(): Promise<void> {
     return;
   }
 
+  const analyzeClient = new McpDataHubClient();
   let report;
   try {
-    report = await analyze(spec, new GmsGraphQLClient());
+    report = await analyze(spec, analyzeClient);
   } catch (e) {
+    await analyzeClient.close();
     console.error(`Analysis failed: ${e instanceof Error ? e.message : e}`);
     process.exit(2);
     return;
   }
+  await analyzeClient.close();
 
   if (opts.json) {
     console.log(JSON.stringify(report, null, 2));
@@ -80,9 +87,14 @@ async function main(): Promise<void> {
   }
 
   if (opts.publish) {
-    const res = await publishReport(report, new GmsGraphQLWriter());
-    if (!opts.json) {
-      console.log(`\nPublished to DataHub: ${res.documentUrn} (${res.taggedAssets} assets tagged)`);
+    const writer = new McpCatalogWriter();
+    try {
+      const res = await publishReport(report, writer);
+      if (!opts.json) {
+        console.log(`\nPublished to DataHub: ${res.documentUrn} (${res.taggedAssets} assets tagged)`);
+      }
+    } finally {
+      await writer.close();
     }
   }
 

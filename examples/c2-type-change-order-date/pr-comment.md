@@ -204,25 +204,7 @@ SELECT
     
     -- Delivery status calculation
     CASE
-        WHEN li.dispatch_date IS NULL THEN 'Not Shipped'
-        WHEN li.dispatch_date IS NOT NULL AND CURRENT_DATE() < li.estimated_delivery THEN 'In Transit'
-        WHEN li.dispatch_date IS NOT NULL AND CURRENT_DATE() >= li.estimated_delivery THEN 'Delivered'
-        ELSE 'Unknown'
-    END AS delivery_status,
-    
-    -- Return status
-    CASE
-        WHEN li.return_date IS NOT NULL THEN 'Returned'
-        ELSE 'Not Returned'
-    END AS return_status,
-
-    -- Current timestamp
-    CURRENT_TIMESTAMP(9) AS updated_at
-    
-FROM order_details od
-JOIN order_line_items li 
-    ON od.order_id = li.order_id
-ORDER BY od.order_date DESC, od.order_id, li.line_item_id
+        WHEN li.dispatch_date I... [truncated]
 ```
 
 **Generated fix** (`rewrite-sql`, not applied)
@@ -496,66 +478,7 @@ view: order_details {
     sql: ${TABLE}."SHIPPING_REGION" ;;
   }
 
-  dimension: shipping_town_city {
-    type: string
-    sql: ${TABLE}."SHIPPING_TOWN_CITY" ;;
-  }
-
-  dimension: shipping_zipcode {
-    type: number
-    sql: ${TABLE}."SHIPPING_ZIPCODE" ;;
-  }
-
-  dimension: stock_status {
-    type: string
-    sql: ${TABLE}."STOCK_STATUS" ;;
-  }
-
-  dimension: unit_price {
-    type: number
-    sql: ${TABLE}."UNIT_PRICE" ;;
-  }
-  # Dates and timestamps can be represented in Looker using a dimension group of type: time.
-  # Looker converts dates and timestamps to the specified timeframes within the dimension group.
-
-  dimension_group: updated {
-    type: time
-    timeframes: [raw, time, date, week, month, quarter, year]
-    sql: ${TABLE}."UPDATED_AT" ;;
-  }
-
-  dimension: wait_till_complete_yn {
-    type: string
-    sql: ${TABLE}."WAIT_TILL_COMPLETE_YN" ;;
-  }
-
-  dimension: warehouse_id {
-    type: number
-    sql: ${TABLE}."WAREHOUSE_ID" ;;
-  }
-
-  dimension: warehouse_name {
-    type: string
-    sql: ${TABLE}."WAREHOUSE_NAME" ;;
-  }
-  measure: count {
-    type: count
-    drill_fields: [detail*]
-  }
-
-  # ----- Sets of fields for drilling ------
-  set: detail {
-    fields: [
-  product_name,
-  warehouse_name,
-  category_name,
-  cust_first_name,
-  promotion_name,
-  cust_last_name
-  ]
-  }
-
-}
+  dimension: ... [truncated]
 ```
 
 **Generated fix** (`rewrite-sql`, not applied)
