@@ -1,0 +1,11 @@
+diff --git a/models/analytics/order_details.sql b/models/analytics/order_details.sql
+--- a/models/analytics/order_details.sql
++++ b/models/analytics/order_details.sql
+@@ -10,7 +10,7 @@ select
+     o.order_id,
+     o.order_date,
+-    o.order_total,
++    o.order_total as order_amount,
+     o.order_mode,
+     c.customer_class
+ from {{ ref('stg_orders') }} o

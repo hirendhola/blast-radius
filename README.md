@@ -1,0 +1,69 @@
+# Blast Radius — Schema-Change Impact & Fix Agent
+
+Given a proposed schema change — a column rename, a dropped table, a type
+change, expressed as **raw SQL DDL**, a **dbt model diff**, or **plain
+English** — Blast Radius finds every real downstream consumer that would break
+using DataHub's actual lineage graph and stored SQL, generates a fix for each,
+writes the analysis back into DataHub, and surfaces it where reviewers work (a
+dashboard and a comment on the real GitHub PR).
+
+Submission for "Build with DataHub: The Agent Hackathon." See `CLAUDE.md` for
+the full spec and build plan.
+
+## A deliberate design boundary
+
+Blast Radius is **read-only** against the DataHub catalog and **never executes
+the migration or auto-applies a generated fix**. Every fix is generated, not
+applied, and a human approves before anything is marked resolved. This is the
+correct design for a tool that touches production schemas — not a cut corner.
+
+## Monorepo layout
+
+```
+packages/change-spec  — shared types (ChangeSpec, Severity, BlastRadiusReport).
+                        The single source of truth; every app imports from here.
+apps/parser           — proposed change (SQL DDL / dbt diff / English) -> ChangeSpec.
+                        All three input paths are real. [built]
+apps/analyze          — ChangeSpec + DataHub lineage -> BlastRadiusReport. [todo]
+apps/catalog          — write the report back into DataHub. [todo]
+apps/dashboard        — Hono + frontend to browse reports and lineage. [todo]
+apps/pr-bot           — post the report as a GitHub PR comment. [todo]
+apps/cli              — `bunx blast-radius check <diff>` end-to-end. [todo]
+fixtures/DISCOVERY.md — Phase-2 discovery: the real datapack fixtures the
+                        parser and analyzer are built against.
+```
+
+## Develop
+
+```bash
+bun install
+bun test          # run every workspace test
+bun run typecheck # tsc --noEmit across the workspace
+```
+
+### Using the parser
+
+```ts
+import { parseChange, detectKind } from "@blast-radius/parser";
+
+// SQL DDL
+await parseChange({
+  kind: "sql",
+  raw: "ALTER TABLE order_entry_db.order_entry.orders RENAME COLUMN order_total TO order_amount;",
+  options: { platform: "snowflake" },
+});
+
+// dbt model / schema.yml unified diff
+await parseChange({ kind: "dbt", raw: dbtDiff });
+
+// Plain English (calls Claude; needs ANTHROPIC_API_KEY or an `ant` profile)
+await parseChange({ kind: "english", raw: "Rename order_total on the orders table to order_amount." });
+```
+
+All three return the identical `ChangeSpec` shape. `detectKind(raw)` guesses the
+input type for the CLI / pre-merge-hook path. The English extractor is
+injectable (`options.llm`) so it can be tested offline.
+
+## License
+
+See `LICENSE`.

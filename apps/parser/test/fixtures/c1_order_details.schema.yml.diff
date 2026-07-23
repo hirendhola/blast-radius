@@ -1,0 +1,12 @@
+diff --git a/models/analytics/order_details.yml b/models/analytics/order_details.yml
+--- a/models/analytics/order_details.yml
++++ b/models/analytics/order_details.yml
+@@ -18,8 +18,8 @@ models:
+       - name: order_id
+         description: Surrogate order key
+-      - name: order_total
+-        description: Total monetary value of the order
++      - name: order_amount
++        description: Total monetary value of the order
+       - name: customer_class
+         description: Customer segment

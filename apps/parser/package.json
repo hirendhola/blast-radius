@@ -1,0 +1,14 @@
+{
+  "name": "@blast-radius/parser",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "module": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@blast-radius/change-spec": "workspace:*",
+    "@anthropic-ai/sdk": "^0.68.0"
+  }
+}
