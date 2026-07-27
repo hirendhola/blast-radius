@@ -64,9 +64,11 @@ rendered on GitHub (or the raw file if no live PR yet):
 
 ### 2:40–3:00 — Close
 
-> "Built on `get_lineage`, `get_lineage_paths_between`, and real stored SQL —
-> pull DataHub out and there's no product left. Everything here is real:
-> real datapack, real lineage, real generated fixes. Thanks."
+> "Every call here goes through the DataHub MCP Server — `get_lineage` for the
+> graph, `get_entities` for the real stored SQL, `list_schema_fields` for the
+> schemas the fixes are grounded in, and `save_document` / `add_tags` to write
+> the analysis back. Pull DataHub out and there's no product left. Everything
+> here is real: real datapack, real lineage, real generated fixes. Thanks."
 
 ---
 
