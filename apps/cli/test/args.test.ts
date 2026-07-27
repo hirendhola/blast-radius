@@ -50,6 +50,16 @@ describe("parseCliArgs", () => {
     expect(() => parseCliArgs([])).toThrow(/diff-file/);
   });
 
+  test("accepts the documented `check <file>` subcommand form", () => {
+    const opts = parseCliArgs(["check", "diff.sql", "--fail-on", "never"]);
+    expect(opts.file).toBe("diff.sql");
+    expect(opts.failOn).toBe("never");
+  });
+
+  test("`check` with no file still errors clearly", () => {
+    expect(() => parseCliArgs(["check"])).toThrow(/diff-file/);
+  });
+
   test("throws on an invalid --kind", () => {
     expect(() => parseCliArgs(["x.sql", "--kind", "yaml"])).toThrow(/--kind/);
   });

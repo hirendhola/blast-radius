@@ -76,7 +76,11 @@ export function parseCliArgs(argv: string[]): CliOptions {
     return { file: "", json: false, publish: false, failOn: "breaking", help: true };
   }
 
-  const file = positionals[0];
+  // "check" is the only subcommand today — accept it optionally so both
+  // `blast-radius check <file>` (the documented form) and a bare
+  // `blast-radius <file>` work.
+  const positionalArgs = positionals[0] === "check" ? positionals.slice(1) : positionals;
+  const file = positionalArgs[0];
   if (!file) throw new Error("Missing required <diff-file> argument. Run with --help for usage.");
 
   if (values.kind && !VALID_KINDS.has(values.kind)) {
